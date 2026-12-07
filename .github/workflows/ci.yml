@@ -1,0 +1,112 @@
+name: Snapcraft CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate snapcraft.yaml and metadata
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: python -m pip install --quiet pyyaml
+
+      - name: Validate snap/snapcraft.yaml and package.json
+        run: |
+          python - <<'PY'
+          import json
+          import pathlib
+          import sys
+          import yaml
+
+          root = pathlib.Path(".")
+          snap_path = root / "snap" / "snapcraft.yaml"
+          pkg_path = root / "package.json"
+          bin_path = root / "bin" / "paymos-mcp.mjs"
+
+          data = yaml.safe_load(snap_path.read_text(encoding="utf-8"))
+          assert isinstance(data, dict), "snapcraft.yaml must be a mapping"
+
+          assert data.get("name") == "paymos-mcp", f"unexpected name: {data.get('name')}"
+          assert data.get("base") == "core24", f"unexpected base: {data.get('base')}"
+          assert data.get("grade") == "stable", f"unexpected grade: {data.get('grade')}"
+          assert data.get("confinement") == "strict", f"unexpected confinement: {data.get('confinement')}"
+          assert data.get("license") == "MIT", f"unexpected license: {data.get('license')}"
+
+          title = data.get("title", "")
+          assert isinstance(title, str) and 1 <= len(title) <= 40, f"invalid title length: {len(title)}"
+
+          summary = data.get("summary", "")
+          assert isinstance(summary, str) and 1 <= len(summary) <= 78 and "\n" not in summary, (
+              f"summary must be single-line and <= 78 chars (got {len(summary)})"
+          )
+
+          description = data.get("description", "")
+          assert isinstance(description, str) and len(description.strip()) > 20, "description missing"
+
+          for key in ("website", "source-code", "issues", "contact"):
+              val = data.get(key, "")
+              assert isinstance(val, str) and val.startswith("https://"), f"invalid {key}: {val}"
+
+          app = data.get("apps", {}).get("paymos-mcp", {})
+          assert app.get("command") == "bin/paymos-mcp", f"unexpected app command: {app.get('command')}"
+          assert "network" in app.get("plugs", []), "network plug missing"
+          assert "network-bind" in app.get("plugs", []), "network-bind plug missing"
+
+          part = data.get("parts", {}).get("paymos-mcp", {})
+          assert part.get("plugin") == "npm", f"unexpected plugin: {part.get('plugin')}"
+          assert part.get("npm-include-node") is True, "npm-include-node must be true"
+          assert part.get("npm-node-version") == "22.12.0", f"unexpected node version: {part.get('npm-node-version')}"
+
+          pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+          assert pkg.get("version") == data.get("version"), "package.json version mismatch"
+          assert pkg.get("dependencies", {}).get("@paymos/mcp") == data.get("version"), "@paymos/mcp version mismatch"
+          assert pkg.get("bin", {}).get("paymos-mcp") == "./bin/paymos-mcp.mjs", "bin entry mismatch"
+
+          raw_bin = bin_path.read_bytes()
+          assert raw_bin.startswith(b"#!/usr/bin/env node\n"), "bin/paymos-mcp.mjs must start with LF shebang"
+          assert b"\r" not in raw_bin, "bin/paymos-mcp.mjs must use LF line endings"
+
+          print(f"OK: {data['name']} {data['version']} (core24, summary={len(summary)} chars)")
+          PY
+
+  build:
+    name: Build core24 Snap
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Snap package
+        id: build
+        uses: snapcore/action-build@v1
+        with:
+          snapcraft-channel: stable
+
+      - name: Verify built .snap artifact
+        run: |
+          test -f "${{ steps.build.outputs.snap }}"
+          ls -lh "${{ steps.build.outputs.snap }}"
+
+      - name: Upload .snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paymos-mcp-snap-amd64
+          path: ${{ steps.build.outputs.snap }}
+          if-no-files-found: error
+          retention-days: 14

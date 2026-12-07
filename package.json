@@ -1,0 +1,29 @@
+{
+  "name": "paymos-mcp",
+  "version": "1.12.1",
+  "private": true,
+  "description": "Snapcraft wrapper for the official Paymos MCP server CLI (@paymos/mcp).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Paymos Labs <support@paymos.io>",
+  "homepage": "https://paymos.io/docs/mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Paymos-labs/snapcraft-paymos.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Paymos-labs/mcp/issues"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "files": [
+    "bin"
+  ],
+  "bin": {
+    "paymos-mcp": "./bin/paymos-mcp.mjs"
+  },
+  "dependencies": {
+    "@paymos/mcp": "1.12.1"
+  }
+}

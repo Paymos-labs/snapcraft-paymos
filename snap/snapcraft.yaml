@@ -1,0 +1,54 @@
+name: paymos-mcp
+title: Paymos MCP Server
+version: '1.12.1'
+summary: Official Paymos MCP server CLI for crypto payments and Merchant API
+description: |
+  Official Paymos Model Context Protocol (MCP) server CLI (@paymos/mcp)
+  for Linux.
+
+  Paymos is a custodial crypto payment gateway accepting four stablecoins
+  (USDT, USDC, USD1, DAI) and the gold-backed asset XAUT across 13 mainnet
+  networks for deposits and 11 networks for withdrawals (NEAR and Sui are
+  deposit-only).
+
+  Connect AI coding assistants and agents — including Claude Code, Claude
+  Desktop, OpenAI Codex, Cursor, Windsurf, VS Code, Cline, and Zed — to
+  the Paymos Merchant API via remote OAuth 2.1 PKCE or the local stdio
+  bridge.
+
+  Capabilities:
+  - Remote OAuth 2.1 Merchant MCP and local stdio bridge (paymos-mcp connect)
+  - Invoices, Payment Channels, refunds, withdrawals, balances, and webhooks
+  - Offline documentation resources, integration advisor, and webhook
+    signature verification
+  - Sandbox simulation for testing end-to-end payment and payout flows
+
+website: https://paymos.io
+source-code: https://github.com/Paymos-labs/snapcraft-paymos
+issues: https://github.com/Paymos-labs/mcp/issues
+contact: https://paymos.io/docs/mcp
+license: MIT
+
+base: core24
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  paymos-mcp:
+    command: bin/paymos-mcp
+    environment:
+      PATH: "$SNAP/bin:$PATH"
+    plugs:
+      - network
+      - network-bind
+
+parts:
+  paymos-mcp:
+    plugin: npm
+    source: .
+    npm-include-node: true
+    npm-node-version: "22.12.0"
